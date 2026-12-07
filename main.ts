@@ -1,12 +1,14 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Tarkam — an original 3v3 street soccer game (Node 22, standard library only).
+// The game is this directory's game/ folder: plain static files a desktop browser
+// loads offline (game/index.html and its ES modules under game/src/, no library and
+// no network request). It is the final of a village tournament (tarkam) on a dirt
+// pitch at dusk, under floodlights: Kuning vs Merah, two minutes on the clock, a
+// penalty shootout if it ends level, with passing, pressing, shooting and stamina.
+// This program hands the game in: it copies game/ and screenshots/ from beside this
+// file to /output and writes /output/dossier.json, the summary the judge reads,
+// with the vendored make.fun library (vendor/makefun-game.ts, unchanged).
+// Put your 3 or 4 PNG or JPEG screenshots in screenshots/ (the first by name is
+// the cover) and run it.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -22,10 +24,33 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Fail early with a clear message when an input folder is missing, instead of
+// handing in a half-empty /output that the grader would refuse later.
+const gameDir = join(here, 'game');
+const shotsDir = join(here, 'screenshots');
+for (const [label, dir] of [['game/', gameDir], ['screenshots/', shotsDir]] as const) {
+  if (!existsSync(dir)) {
+    console.error(`main.ts: ${label} is missing next to main.ts — cannot build the entry`);
+    process.exit(1);
+  }
+}
+
+// Count the files being handed in, so the build log shows what the dossier covers.
+const countFiles = (dir: string): number => {
+  let n = 0;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    n += e.isDirectory() ? countFiles(join(dir, e.name)) : 1;
+  }
+  return n;
+};
+const gameFiles = countFiles(gameDir);
+const shotFiles = readdirSync(shotsDir).filter((name) => !name.startsWith('.')).length;
+console.log(`Tarkam: building the entry from ${gameFiles} game files and ${shotFiles} screenshots`);
+
 mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+cpSync(gameDir, join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+cpSync(shotsDir, join(out, 'screenshots'), { recursive: true });
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
